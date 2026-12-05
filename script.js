@@ -35,6 +35,7 @@ const MOOD_PHRASES = [
 // Лічильник дій за поточний сеанс
 let clickCount = 0;
 let currentTask = "";
+let currentInventory = [];
 
 // Знаходимо елементи сторінки
 const questButton = document.getElementById("quest-button");
@@ -67,6 +68,8 @@ questButton.addEventListener("click", function() {
     const randomIndex = Math.floor(Math.random() * QUEST_TASKS.length);
 
     currentTask = QUEST_TASKS[randomIndex];
+    currentInventory = [];
+
     questText.textContent = currentTask;
 
     if (tg) {
@@ -77,27 +80,19 @@ questButton.addEventListener("click", function() {
     registerAction(questTimestamp);
 });
 
-// Надсилаємо завдання в Telegram
-if (tg) {
-    tg.MainButton.onClick(function() {
-        if (currentTask) {
-            tg.sendData(JSON.stringify({
-                type: "quest",
-                task: currentTask
-            }));
-        }
-    });
-}
-
 // Генеруємо вміст наплічника
 inventoryButton.addEventListener("click", function() {
     const availableItems = [...INVENTORY_POOL];
 
     inventoryList.innerHTML = "";
+    currentInventory = [];
+    currentTask = "";
 
     for (let i = 0; i < 3; i++) {
         const randomIndex = Math.floor(Math.random() * availableItems.length);
         const item = availableItems[randomIndex];
+
+        currentInventory.push(item);
 
         const listItem = document.createElement("li");
         listItem.textContent = item;
@@ -106,8 +101,30 @@ inventoryButton.addEventListener("click", function() {
         availableItems.splice(randomIndex, 1);
     }
 
+    if (tg) {
+        tg.MainButton.setText("Надіслати спорядження в чат 🎒");
+        tg.MainButton.show();
+    }
+
     registerAction(inventoryTimestamp);
 });
+
+// Надсилаємо дані в Telegram
+if (tg) {
+    tg.MainButton.onClick(function() {
+        if (currentTask) {
+            tg.sendData(JSON.stringify({
+                type: "quest",
+                task: currentTask
+            }));
+        } else if (currentInventory.length > 0) {
+            tg.sendData(JSON.stringify({
+                type: "inventory",
+                items: currentInventory
+            }));
+        }
+    });
+}
 
 // Випадково обираємо настрій провідника
 moodButton.addEventListener("click", function() {
