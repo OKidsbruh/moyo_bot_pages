@@ -1,9 +1,26 @@
-
 const tg = window.Telegram?.WebApp || null;
+
+// Підлаштовуємо кольори сторінки під тему Telegram
+function applyTelegramTheme() {
+    if (tg?.themeParams) {
+        const theme = tg.themeParams;
+
+        document.documentElement.style.setProperty('--bg-color', theme.bg_color || '#1f1b2e');
+        document.documentElement.style.setProperty('--text-color', theme.text_color || '#ffffff');
+        document.documentElement.style.setProperty('--hint-color', theme.hint_color || '#aaa3bd');
+        document.documentElement.style.setProperty('--link-color', theme.link_color || '#7c5cff');
+        document.documentElement.style.setProperty('--button-color', theme.button_color || '#7c5cff');
+        document.documentElement.style.setProperty('--button-text-color', theme.button_text_color || '#ffffff');
+        document.documentElement.style.setProperty('--secondary-bg-color', theme.secondary_bg_color || '#2d2745');
+        document.documentElement.style.setProperty('--card-bg', theme.secondary_bg_color || '#2d2745');
+    }
+}
 
 if (tg) {
     tg.ready();
     tg.expand();
+    applyTelegramTheme();
+    tg.onEvent('themeChanged', applyTelegramTheme);
 }
 
 const QUEST_TASKS = [
@@ -32,10 +49,11 @@ const MOOD_PHRASES = [
     "Відчуваю, що на нас чекає щось загадкове..."
 ];
 
-// Лічильник дій за поточний сеанс
+// Лічильник дій та вибрані дані
 let clickCount = 0;
 let currentTask = "";
 let currentInventory = [];
+let currentDataType = "";
 
 // Знаходимо елементи сторінки
 const questButton = document.getElementById("quest-button");
@@ -50,6 +68,8 @@ const questTimestamp = document.getElementById("quest-timestamp");
 const inventoryTimestamp = document.getElementById("inventory-timestamp");
 const moodTimestamp = document.getElementById("mood-timestamp");
 const clickCountText = document.getElementById("click-count");
+const questHint = document.getElementById("quest-hint");
+const inventoryHint = document.getElementById("inventory-hint");
 
 // Оновлюємо час картки та збільшуємо загальний лічильник
 function registerAction(timestampElement) {
@@ -69,8 +89,11 @@ questButton.addEventListener("click", function() {
 
     currentTask = QUEST_TASKS[randomIndex];
     currentInventory = [];
+    currentDataType = "quest";
 
     questText.textContent = currentTask;
+    questHint.hidden = false;
+    inventoryHint.hidden = true;
 
     if (tg) {
         tg.MainButton.setText("Надіслати завдання в чат 🚀");
@@ -87,6 +110,7 @@ inventoryButton.addEventListener("click", function() {
     inventoryList.innerHTML = "";
     currentInventory = [];
     currentTask = "";
+    currentDataType = "inventory";
 
     for (let i = 0; i < 3; i++) {
         const randomIndex = Math.floor(Math.random() * availableItems.length);
@@ -101,6 +125,9 @@ inventoryButton.addEventListener("click", function() {
         availableItems.splice(randomIndex, 1);
     }
 
+    questHint.hidden = true;
+    inventoryHint.hidden = false;
+
     if (tg) {
         tg.MainButton.setText("Надіслати спорядження в чат 🎒");
         tg.MainButton.show();
@@ -109,15 +136,15 @@ inventoryButton.addEventListener("click", function() {
     registerAction(inventoryTimestamp);
 });
 
-// Надсилаємо дані в Telegram
+// Надсилаємо вибрані дані в Telegram
 if (tg) {
     tg.MainButton.onClick(function() {
-        if (currentTask) {
+        if (currentDataType === "quest" && currentTask) {
             tg.sendData(JSON.stringify({
                 type: "quest",
                 task: currentTask
             }));
-        } else if (currentInventory.length > 0) {
+        } else if (currentDataType === "inventory" && currentInventory.length > 0) {
             tg.sendData(JSON.stringify({
                 type: "inventory",
                 items: currentInventory
